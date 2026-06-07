@@ -10,6 +10,15 @@
   --version-diff-sign-pill-padding-inline: 0.42rem;
   --version-diff-sign-pill-font-size: 0.6em;
   --version-diff-sign-pill-font-weight: 700;
+  --version-diff-sign-popover-background: var(--ifm-background-surface-color);
+  --version-diff-sign-popover-color: var(--ifm-font-color-base);
+  --version-diff-sign-popover-border-color: var(--ifm-color-emphasis-300);
+  --version-diff-sign-highlight-bar-color: var(--ifm-color-warning);
+  --version-diff-sign-highlight-background: color-mix(
+    in srgb,
+    var(--version-diff-sign-highlight-bar-color) 7%,
+    transparent
+  );
 }
 
 .version-diff-sign__content {
@@ -25,6 +34,72 @@
 
 .version-diff-sign.is-dot.version-diff-sign__inline {
   align-self: center;
+}
+
+.version-diff-sign__popover-root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.version-diff-sign:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.version-diff-sign__popover {
+  position: absolute;
+  z-index: 20;
+  inset-block-end: calc(100% + 0.45rem);
+  inset-inline-start: 50%;
+  display: inline-flex;
+  width: max-content;
+  max-width: min(22rem, 80vw);
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--version-diff-sign-popover-border-color);
+  border-radius: 0.35rem;
+  background: var(--version-diff-sign-popover-background);
+  box-shadow: var(--ifm-global-shadow-md);
+  color: var(--version-diff-sign-popover-color);
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.35;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 0.25rem);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+  white-space: normal;
+}
+
+.version-diff-sign__popover::after {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-block-end: 1px solid var(--version-diff-sign-popover-border-color);
+  border-inline-end: 1px solid var(--version-diff-sign-popover-border-color);
+  background: var(--version-diff-sign-popover-background);
+  content: '';
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.version-diff-sign__popover-root:hover .version-diff-sign__popover,
+.version-diff-sign__popover-root:focus-within .version-diff-sign__popover {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.version-diff-sign__popover-line {
+  display: block;
+  padding: 0.55rem 0.65rem;
+}
+
+.version-diff-sign__popover-line + .version-diff-sign__popover-line {
+  border-block-start: 1px solid var(--version-diff-sign-popover-border-color);
 }
 
 .version-diff-sign.in-sidebar.version-diff-sign__inline {
@@ -64,6 +139,10 @@
   white-space: nowrap;
 }
 
+.version-diff-sign__label {
+  display: inline-flex;
+}
+
 .version-diff-sign__sidebar-link-label {
   flex: 1;
   overflow: hidden;
@@ -99,4 +178,29 @@
     var(--version-diff-sign-color, var(--version-diff-sign-updated-color)) 12%,
     white
   );
+}
+
+.version-diff-sign__highlighted {
+  position: relative;
+  border-radius: 0.25rem;
+  background: var(--version-diff-sign-highlight-background);
+  transition:
+    background 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.version-diff-sign__highlighted::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -0.55rem;
+  width: 0.22rem;
+  border-radius: 0.25rem;
+  background: var(--version-diff-sign-highlight-bar-color);
+  box-shadow: 0 0 0 1px
+    color-mix(
+      in srgb,
+      var(--version-diff-sign-highlight-bar-color) 18%,
+      transparent
+    );
+  content: '';
 }

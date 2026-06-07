@@ -108,6 +108,18 @@ The plugin options are:
   };
   headingLevels?: number[];
   ignoreWhitespace?: boolean;
+  highlight?: {
+    enabled?: boolean;
+  };
+  popover?: {
+    enabled?: boolean;
+  };
+  i18n?: {
+    defaultLocale?: string;
+    messages?: {
+      [locale: string]: Partial<VersionDiffMessages>;
+    };
+  };
   sign?: {
     heading?: {
       type?: 'dot' | 'pill';
@@ -137,6 +149,9 @@ Options:
 - `targets`: turns rendering on or off for headings, sidebar items, and TOC items independently. Defaults to `headings: true`, `sidebar: true`, and `toc: true`.
 - `headingLevels`: controls which heading levels are tracked for both heading pills and TOC dots. Defaults to `[1, 2, 3]`.
 - `ignoreWhitespace`: ignores whitespace-only content changes when `true`. Defaults to `true`.
+- `highlight`: controls block highlighting when a heading sign is hovered or focused. Defaults to `enabled: true`.
+- `popover`: controls heading popovers on hover and focus. Defaults to `enabled: true`.
+- `i18n`: configures heading popover messages. Built-in messages are provided for `en` and `ja`; the default locale is `en`.
 - `sign`: configures per-target sign customization. Use `type` to choose the built-in shape, `color` to tweak it, or `componentPath` to replace it completely. Defaults are `heading.type: 'pill'`, `sidebar.type: 'dot'`, and `toc.type: 'dot'`.
 - `paths`: advanced overrides for route base path and cache location. Defaults to `routeBasePath: 'docs'` and `cacheFile: '.docusaurus/docusaurus-plugin-version-diff-sign.cache.json'`.
 
@@ -191,7 +206,45 @@ sign: {
 }
 ```
 
-### 2. Fine-tune the built-in sign with CSS
+### 2. Popover messages and highlighting
+
+For heading signs, the built-in renderer shows a popover on hover and keyboard focus by default. New items use a fixed message, and updated items show a short, divided list of added, removed, and changed blocks.
+
+Heading signs also highlight changed or added content blocks in the current page while the sign is hovered or focused. Sidebar and TOC signs do not show popovers. Set `popover.enabled` to `false` to keep heading highlighting while hiding popovers.
+
+You can customize the heading popover wording per locale:
+
+```ts
+const config: Config = {
+  plugins: [
+    [
+      'docusaurus-plugin-version-diff-sign',
+      {
+        i18n: {
+          defaultLocale: 'ja',
+          messages: {
+            ja: {
+              added: '追加: {text}',
+              changed: '変更: {from} -> {to}',
+            },
+            en: {
+              newItem: 'This item is new.',
+            },
+          },
+        },
+        highlight: {
+          enabled: true,
+        },
+        popover: {
+          enabled: true,
+        },
+      },
+    ],
+  ],
+};
+```
+
+### 3. Fine-tune the built-in sign with CSS
 
 The default renderer attaches stable target and state classes so you can restyle signs without changing the diff logic.
 
@@ -207,7 +260,7 @@ The default renderer attaches stable target and state classes so you can restyle
 }
 ```
 
-### 3. Replace the sign completely
+### 4. Replace the sign completely
 
 To replace the built-in sign renderer for a specific target, point `sign.<target>.componentPath` at a component in your site:
 
@@ -278,6 +331,10 @@ The renderer receives:
 - `docId`: current document `unversionedId` when available
 - `headingId`: current heading `id` for heading and TOC targets when available
 - `headingLevel`: heading level for heading and TOC targets when available
+- `summary`: structured diff summary used by the built-in popover
+- `highlightTargets`: block targets available to heading signs for highlighting
+- `highlightEnabled`: whether highlighting is enabled for the sign
+- `popoverEnabled`: whether the heading popover is enabled for the sign
 - `className`: the plugin-provided class name for the rendered element
 
 ### Frontmatter overrides

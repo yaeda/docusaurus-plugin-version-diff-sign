@@ -1,8 +1,9 @@
 import { usePluginData } from '@docusaurus/useGlobalData';
 import clsx from 'clsx';
-import { createContext, useContext } from 'react';
+import { createContext, useCallback, useContext, useRef } from 'react';
 
 import type {
+  DiffHighlightTarget,
   DocEntryMetadata,
   PluginGlobalData,
   PublicPluginOptions,
@@ -12,6 +13,10 @@ import type {
   VersionDiffTarget,
   VisibleDiffState,
 } from '../types.js';
+export {
+  formatVersionDiffSummary,
+  resolveVersionDiffMessages,
+} from './messages.js';
 
 const PLUGIN_DATA_KEY = 'docusaurus-plugin-version-diff-sign';
 
@@ -35,6 +40,7 @@ interface SidebarItemRef {
 }
 
 const CurrentDocDiffContext = createContext<DocEntryMetadata | null>(null);
+const highlightClassName = 'version-diff-sign__highlighted';
 
 function stripBaseUrl(pathname: string, baseUrl: string): string {
   const normalizedPath = normalizePathname(pathname);
@@ -142,4 +148,127 @@ export function isConfiguredHeadingLevel(
   doc?: DocEntryMetadata | null,
 ): boolean {
   return (doc?.headingLevels ?? options.headingLevels).includes(level);
+}
+
+function normalizeDomText(text: string | null | undefined): string {
+  return (text ?? '').replace(/\s+/gu, ' ').trim();
+}
+
+function compactText(text: string): string {
+  return text.replace(/\s+/gu, '');
+}
+
+function toHeadingLevel(tagName: string): number | null {
+  return /^H[1-6]$/u.test(tagName)
+    ? Number.parseInt(tagName.slice(1), 10)
+    : null;
+}
+
+function isSectionBoundary(element: Element, currentLevel: number): boolean {
+  const level = toHeadingLevel(element.tagName);
+  return typeof level === 'number' && level <= currentLevel;
+}
+
+function collectSectionCandidates(
+  trigger: HTMLElement,
+  headingId: string | undefined,
+  headingLevel: number | undefined,
+): Element[] {
+  const heading =
+    (headingId ? document.getElementById(headingId) : null) ??
+    trigger.closest('h1,h2,h3,h4,h5,h6');
+  const level = headingLevel ?? (heading ? toHeadingLevel(heading.tagName) : 1);
+
+  if (!heading || typeof level !== 'number') {
+    return [];
+  }
+
+  const candidates: Element[] = [];
+  let current =
+    heading.nextElementSibling ??
+    (!headingId && heading.parentElement?.tagName === 'HEADER'
+      ? heading.parentElement.nextElementSibling
+      : null);
+
+  while (current) {
+    if (isSectionBoundary(current, level)) {
+      break;
+    }
+
+    candidates.push(current);
+    current = current.nextElementSibling;
+  }
+
+  return candidates;
+}
+
+function findHighlightElement(
+  candidates: Element[],
+  target: DiffHighlightTarget,
+): Element | undefined {
+  return candidates.find((candidate) => {
+    const candidateText = normalizeDomText(candidate.textContent);
+    const compactCandidateText = compactText(candidateText);
+    const compactTargetText = compactText(target.normalizedText);
+
+    return (
+      candidateText === target.normalizedText ||
+      candidateText.includes(target.normalizedText) ||
+      compactCandidateText === compactTargetText ||
+      compactCandidateText.includes(compactTargetText)
+    );
+  });
+}
+
+export function useVersionDiffHighlight({
+  enabled,
+  headingId,
+  headingLevel,
+  targets,
+}: {
+  enabled: boolean;
+  headingId?: string;
+  headingLevel?: number;
+  targets?: DiffHighlightTarget[];
+}) {
+  const activeElementsRef = useRef<Element[]>([]);
+
+  const deactivate = useCallback(() => {
+    activeElementsRef.current.forEach((element) => {
+      element.classList.remove(highlightClassName);
+    });
+    activeElementsRef.current = [];
+  }, []);
+
+  const activate = useCallback(
+    (trigger: HTMLElement | null) => {
+      deactivate();
+
+      if (
+        !enabled ||
+        !trigger ||
+        typeof document === 'undefined' ||
+        !targets?.length
+      ) {
+        return;
+      }
+
+      const candidates = collectSectionCandidates(
+        trigger,
+        headingId,
+        headingLevel,
+      );
+      const elements = targets
+        .map((target) => findHighlightElement(candidates, target))
+        .filter((element): element is Element => Boolean(element));
+
+      elements.forEach((element) => {
+        element.classList.add(highlightClassName);
+      });
+      activeElementsRef.current = elements;
+    },
+    [deactivate, enabled, headingId, headingLevel, targets],
+  );
+
+  return { activate, deactivate };
 }

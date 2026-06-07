@@ -2,15 +2,18 @@ import path from 'node:path';
 
 import {
   DEFAULT_HEADING_LEVELS,
+  DEFAULT_VERSION_DIFF_MESSAGES,
   DOCUSAURUS_VERSION_DIR_PREFIX,
   DOCUSAURUS_VERSIONED_DOCS_DIR,
   DOCUSAURUS_VERSIONS_FILE,
 } from './constants.js';
 import type {
+  I18nOptions,
   NormalizedPluginOptions,
   PluginUserOptions,
   PublicPluginOptions,
   SignTargetOptions,
+  VersionDiffMessages,
   VersionDiffTarget,
 } from './types.js';
 
@@ -41,6 +44,32 @@ function normalizeSignTarget(
   };
 }
 
+function normalizeI18nOptions(options: PluginUserOptions): I18nOptions {
+  const configuredMessages = options.i18n?.messages ?? {};
+
+  return {
+    defaultLocale: options.i18n?.defaultLocale ?? 'en',
+    messages: {
+      ...DEFAULT_VERSION_DIFF_MESSAGES,
+      ...Object.fromEntries(
+        Object.entries(configuredMessages)
+          .filter((entry): entry is [string, Partial<VersionDiffMessages>] =>
+            Boolean(entry[1]),
+          )
+          .map(([locale, messages]) => [
+            locale,
+            {
+              ...(DEFAULT_VERSION_DIFF_MESSAGES[
+                locale as keyof typeof DEFAULT_VERSION_DIFF_MESSAGES
+              ] ?? {}),
+              ...messages,
+            },
+          ]),
+      ),
+    },
+  };
+}
+
 export function normalizeOptions(
   siteDir: string,
   options: PluginUserOptions = {},
@@ -59,6 +88,13 @@ export function normalizeOptions(
     },
     headingLevels,
     ignoreWhitespace: options.ignoreWhitespace ?? true,
+    i18n: normalizeI18nOptions(options),
+    highlight: {
+      enabled: options.highlight?.enabled ?? true,
+    },
+    popover: {
+      enabled: options.popover?.enabled ?? true,
+    },
     sign: {
       heading: normalizeSignTarget(siteDir, 'heading', options.sign?.heading),
       sidebar: normalizeSignTarget(siteDir, 'sidebar', options.sign?.sidebar),
@@ -87,6 +123,9 @@ export function toPublicOptions(
   return {
     targets: options.targets,
     headingLevels: options.headingLevels,
+    i18n: options.i18n,
+    highlight: options.highlight,
+    popover: options.popover,
     sign: options.sign,
   };
 }

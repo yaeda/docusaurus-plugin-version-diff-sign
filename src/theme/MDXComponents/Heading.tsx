@@ -38,14 +38,20 @@ export default function MDXHeading(props: HeadingProps) {
     return <Heading {...props} />;
   }
 
+  const headingMetadata = props.id ? currentDoc.headings[props.id] : undefined;
   const headingState =
     headingLevel === 1
-      ? (toVisibleState(
-          props.id ? currentDoc.headings[props.id]?.state : undefined,
-        ) ?? toVisibleState(currentDoc.titleState))
-      : toVisibleState(
-          props.id ? currentDoc.headings[props.id]?.state : undefined,
-        );
+      ? (toVisibleState(headingMetadata?.state) ??
+        toVisibleState(currentDoc.titleState))
+      : toVisibleState(headingMetadata?.state);
+  const summary =
+    headingLevel === 1 && !headingMetadata?.summary
+      ? currentDoc.titleSummary
+      : headingMetadata?.summary;
+  const highlightTargets =
+    headingLevel === 1 && !headingMetadata?.highlightTargets
+      ? currentDoc.titleHighlightTargets
+      : headingMetadata?.highlightTargets;
 
   if (!headingState) {
     return <Heading {...props} />;
@@ -63,6 +69,10 @@ export default function MDXHeading(props: HeadingProps) {
           docId={currentDoc.unversionedId}
           headingId={props.id}
           headingLevel={headingLevel}
+          summary={summary}
+          highlightTargets={highlightTargets}
+          highlightEnabled={pluginData.options.highlight.enabled}
+          popoverEnabled={pluginData.options.popover.enabled}
           className="version-diff-sign__inline"
         />
       </span>

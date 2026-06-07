@@ -102,6 +102,7 @@ export default function DocSidebarItemLink({
             type={sidebarSignOptions.type}
             color={sidebarSignOptions.color}
             docId={doc?.unversionedId}
+            summary={doc?.pageSummary}
             className="version-diff-sign__inline"
           />
         ) : null}
