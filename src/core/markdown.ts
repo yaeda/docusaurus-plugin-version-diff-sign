@@ -8,8 +8,10 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
 import type {
+  DocContentBlock,
   DocSectionSnapshot,
   DocSnapshot,
+  SourcePosition,
   VersionDiffFrontMatter,
 } from '../types.js';
 import { normalizePathname } from './url.js';
@@ -18,6 +20,18 @@ interface MdastNode {
   type: string;
   value?: string;
   children?: MdastNode[];
+  position?: MdastPosition;
+}
+
+interface MdastPoint {
+  line?: number;
+  column?: number;
+  offset?: number;
+}
+
+interface MdastPosition {
+  start?: MdastPoint;
+  end?: MdastPoint;
 }
 
 interface RootNode {
@@ -51,6 +65,45 @@ function renderNodeText(node: MdastNode): string {
 
 function serializeNodes(nodes: MdastNode[]): string {
   return nodes.map((node) => renderNodeText(node)).join('\n');
+}
+
+function normalizeBlockText(value: string): string {
+  return value.replace(/\s+/gu, ' ').trim();
+}
+
+function toSourcePosition(
+  position: MdastPosition | undefined,
+): SourcePosition | undefined {
+  if (
+    typeof position?.start?.line !== 'number' ||
+    typeof position.end?.line !== 'number' ||
+    typeof position.start.offset !== 'number' ||
+    typeof position.end.offset !== 'number'
+  ) {
+    return undefined;
+  }
+
+  return {
+    startLine: position.start.line,
+    endLine: position.end.line,
+    startOffset: position.start.offset,
+    endOffset: position.end.offset,
+  };
+}
+
+function collectContentBlocks(nodes: MdastNode[]): DocContentBlock[] {
+  return nodes
+    .map((node, index) => {
+      const text = stripMarkdownFormatting(renderNodeText(node));
+
+      return {
+        index,
+        text,
+        normalizedText: normalizeBlockText(text),
+        position: toSourcePosition(node.position),
+      };
+    })
+    .filter((block) => block.normalizedText.length > 0);
 }
 
 function toPosixPath(filePath: string): string {
@@ -163,6 +216,7 @@ function collectSections(root: RootNode): DocSectionSnapshot[] {
       title,
       level: heading.depth,
       content: serializeNodes(sectionNodes).trim(),
+      blocks: collectContentBlocks(sectionNodes),
     });
   }
 
@@ -196,6 +250,7 @@ export async function parseDocSnapshot(
     .use(remarkMdx)
     .parse(parsed.content) as RootNode;
   const sections = collectSections(tree);
+  const leadingNodes = collectLeadingNodes(tree);
   const unversionedId = buildUnversionedId(relativePath, frontMatter);
   const fallbackTitle = sections.find((section) => section.level === 1)?.title;
 
@@ -210,7 +265,8 @@ export async function parseDocSnapshot(
         : (fallbackTitle ?? unversionedId),
     frontMatter,
     pageContent: parsed.content.trim(),
-    titleContent: serializeNodes(collectLeadingNodes(tree)).trim(),
+    titleContent: serializeNodes(leadingNodes).trim(),
+    titleBlocks: collectContentBlocks(leadingNodes),
     docPath: buildDocPath(relativePath, frontMatter),
     sections,
   };

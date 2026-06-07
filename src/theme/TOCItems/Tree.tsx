@@ -69,6 +69,7 @@ function TOCItemTreeNodes({
           doc
             ? toVisibleState(doc.headings[heading.id]?.state)
             : null;
+        const headingMetadata = doc?.headings[heading.id];
 
         return (
           <li key={heading.id}>
@@ -87,6 +88,7 @@ function TOCItemTreeNodes({
                   docId={doc?.unversionedId}
                   headingId={heading.id}
                   headingLevel={heading.level}
+                  summary={headingMetadata?.summary}
                   className="version-diff-sign__inline"
                 />
               ) : null}

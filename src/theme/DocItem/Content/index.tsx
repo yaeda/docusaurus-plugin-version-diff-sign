@@ -83,6 +83,10 @@ export default function DocItemContent({ children }: { children?: ReactNode }) {
                     color={headingSignOptions.color}
                     docId={doc?.unversionedId ?? metadata.id}
                     headingLevel={1}
+                    summary={doc?.titleSummary}
+                    highlightTargets={doc?.titleHighlightTargets}
+                    highlightEnabled={pluginData.options.highlight.enabled}
+                    popoverEnabled={pluginData.options.popover.enabled}
                     className="version-diff-sign__inline"
                   />
                 ) : null}

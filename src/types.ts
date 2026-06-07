@@ -6,6 +6,29 @@ export type DiffOverrideState = DiffState | 'auto';
 export type VersionDiffTarget = 'sidebar' | 'toc' | 'heading';
 export type SignType = 'dot' | 'pill';
 
+export interface VersionDiffMessages {
+  newItem: string;
+  added: string;
+  removed: string;
+  changed: string;
+  headingAdded: string;
+  headingRemoved: string;
+  updatedFallback: string;
+}
+
+export interface I18nOptions {
+  defaultLocale: string;
+  messages: Record<string, Partial<VersionDiffMessages>>;
+}
+
+export interface HighlightOptions {
+  enabled: boolean;
+}
+
+export interface PopoverOptions {
+  enabled: boolean;
+}
+
 export interface SignTargetOptions {
   type: SignType;
   color?: string;
@@ -38,6 +61,9 @@ export interface NormalizedPluginOptions {
   };
   headingLevels: number[];
   ignoreWhitespace: boolean;
+  i18n: I18nOptions;
+  highlight: HighlightOptions;
+  popover: PopoverOptions;
   sign: SignOptions;
   paths: InternalPathsOptions;
 }
@@ -45,6 +71,9 @@ export interface NormalizedPluginOptions {
 export interface PublicPluginOptions {
   targets: NormalizedPluginOptions['targets'];
   headingLevels: number[];
+  i18n: I18nOptions;
+  highlight: HighlightOptions;
+  popover: PopoverOptions;
   sign: SignOptions;
 }
 
@@ -52,6 +81,12 @@ export interface PluginUserOptions {
   targets?: Partial<NormalizedPluginOptions['targets']>;
   headingLevels?: number[];
   ignoreWhitespace?: boolean;
+  i18n?: {
+    defaultLocale?: 'en' | 'ja' | string;
+    messages?: Record<string, Partial<VersionDiffMessages> | undefined>;
+  };
+  highlight?: Partial<HighlightOptions>;
+  popover?: Partial<PopoverOptions>;
   sign?: {
     heading?: Partial<Omit<SignTargetOptions, 'type'>> & { type?: SignType };
     sidebar?: Partial<Omit<SignTargetOptions, 'type'>> & { type?: SignType };
@@ -85,6 +120,21 @@ export interface DocSectionSnapshot {
   title: string;
   level: number;
   content: string;
+  blocks?: DocContentBlock[];
+}
+
+export interface SourcePosition {
+  startLine: number;
+  endLine: number;
+  startOffset: number;
+  endOffset: number;
+}
+
+export interface DocContentBlock {
+  index: number;
+  text: string;
+  normalizedText: string;
+  position?: SourcePosition;
 }
 
 export interface DocSnapshot {
@@ -96,6 +146,7 @@ export interface DocSnapshot {
   frontMatter: VersionDiffFrontMatter;
   pageContent: string;
   titleContent: string;
+  titleBlocks?: DocContentBlock[];
   docPath: string;
   sections: DocSectionSnapshot[];
 }
@@ -105,6 +156,43 @@ export interface DocHeadingMetadata {
   title: string;
   level: number;
   state: DiffState;
+  summary?: DiffSummary;
+  highlightTargets?: DiffHighlightTarget[];
+}
+
+export type DiffSummaryEvent =
+  | {
+      type: 'added';
+      text: string;
+    }
+  | {
+      type: 'removed';
+      text: string;
+    }
+  | {
+      type: 'changed';
+      from: string;
+      to: string;
+    }
+  | {
+      type: 'headingAdded';
+      title: string;
+    }
+  | {
+      type: 'headingRemoved';
+      title: string;
+    };
+
+export interface DiffSummary {
+  state: VisibleDiffState;
+  events: DiffSummaryEvent[];
+}
+
+export interface DiffHighlightTarget {
+  sectionId?: string;
+  blockIndex: number;
+  normalizedText: string;
+  position?: SourcePosition;
 }
 
 export interface DocEntryMetadata {
@@ -117,6 +205,9 @@ export interface DocEntryMetadata {
   headingLevels: number[];
   pageState: DiffState;
   titleState: DiffState;
+  pageSummary?: DiffSummary;
+  titleSummary?: DiffSummary;
+  titleHighlightTargets?: DiffHighlightTarget[];
   title: string;
   headings: Record<string, DocHeadingMetadata>;
 }
@@ -143,6 +234,10 @@ export interface VersionDiffRendererProps {
   docId?: string;
   headingId?: string;
   headingLevel?: number;
+  summary?: DiffSummary;
+  highlightTargets?: DiffHighlightTarget[];
+  highlightEnabled?: boolean;
+  popoverEnabled?: boolean;
   className?: string;
 }
 

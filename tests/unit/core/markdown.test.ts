@@ -20,7 +20,7 @@ describe('parseDocSnapshot', () => {
     expect(snapshot.unversionedId).toBe('guide/start');
     expect(snapshot.docPath).toBe('/guide/start');
     expect(snapshot.title).toBe('Getting Started');
-    expect(snapshot.sections).toEqual([
+    expect(snapshot.sections).toMatchObject([
       {
         id: 'page-title',
         title: 'Page Title',
@@ -46,6 +46,19 @@ describe('parseDocSnapshot', () => {
         content: 'Brand new content',
       },
     ]);
+    expect(snapshot.sections[2].blocks).toEqual([
+      expect.objectContaining({
+        index: 0,
+        text: 'Changed text',
+        normalizedText: 'Changed text',
+        position: expect.objectContaining({
+          startLine: expect.any(Number),
+          endLine: expect.any(Number),
+          startOffset: expect.any(Number),
+          endOffset: expect.any(Number),
+        }),
+      }),
+    ]);
   });
 
   it('uses the leading content as title content when the page has no h1', async () => {
@@ -56,7 +69,20 @@ describe('parseDocSnapshot', () => {
     });
 
     expect(snapshot.titleContent).toBe('Request intro');
-    expect(snapshot.sections).toEqual([
+    expect(snapshot.titleBlocks).toEqual([
+      expect.objectContaining({
+        index: 0,
+        text: 'Request intro',
+        normalizedText: 'Request intro',
+        position: expect.objectContaining({
+          startLine: expect.any(Number),
+          endLine: expect.any(Number),
+          startOffset: expect.any(Number),
+          endOffset: expect.any(Number),
+        }),
+      }),
+    ]);
+    expect(snapshot.sections).toMatchObject([
       {
         id: 'request-connection-interval-change',
         title: 'Request Connection Interval Change',

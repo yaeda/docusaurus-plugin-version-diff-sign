@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildDiffMetadata } from '../../../src/core/diff.js';
 import type {
+  DocContentBlock,
   DocSectionSnapshot,
   DocSnapshot,
   VersionDiffFrontMatter,
@@ -79,6 +80,20 @@ function buildMetadata({
   });
 }
 
+function createBlock(index: number, text: string): DocContentBlock {
+  return {
+    index,
+    text,
+    normalizedText: text.replace(/\s+/gu, ' ').trim(),
+    position: {
+      startLine: index + 1,
+      endLine: index + 1,
+      startOffset: index * 10,
+      endOffset: index * 10 + text.length,
+    },
+  };
+}
+
 describe('buildDiffMetadata', () => {
   it('marks only changed child headings and keeps parent headings unchanged', () => {
     const previousDocs = [
@@ -127,6 +142,202 @@ describe('buildDiffMetadata', () => {
     );
   });
 
+  it('stores summary events and highlight targets for changed heading blocks', () => {
+    const previousDocs = [
+      createDoc({
+        versionName: '1.0.0',
+        unversionedId: 'guide/start',
+        sections: [
+          {
+            id: 'a-1',
+            title: 'A-1',
+            level: 3,
+            content: 'Old text\nRemoved text',
+            blocks: [
+              createBlock(0, 'Old text'),
+              createBlock(1, 'Removed text'),
+            ],
+          },
+        ],
+      }),
+    ];
+    const currentDocs = [
+      createDoc({
+        unversionedId: 'guide/start',
+        sections: [
+          {
+            id: 'a-1',
+            title: 'A-1',
+            level: 3,
+            content: 'Changed text\nAdded text',
+            blocks: [
+              createBlock(0, 'Changed text'),
+              createBlock(1, 'Added text'),
+            ],
+          },
+        ],
+      }),
+    ];
+
+    const metadata = buildMetadata({ currentDocs, previousDocs });
+    const heading = metadata.docs['2.0.0:guide/start'].headings['a-1'];
+
+    expect(heading.summary).toMatchObject({
+      state: 'updated',
+      events: [
+        {
+          type: 'changed',
+          from: 'Old text',
+          to: 'Changed text',
+        },
+        {
+          type: 'changed',
+          from: 'Removed text',
+          to: 'Added text',
+        },
+      ],
+    });
+    expect(heading.highlightTargets).toEqual([
+      expect.objectContaining({
+        sectionId: 'a-1',
+        blockIndex: 0,
+        normalizedText: 'Changed text',
+      }),
+      expect.objectContaining({
+        sectionId: 'a-1',
+        blockIndex: 1,
+        normalizedText: 'Added text',
+      }),
+    ]);
+  });
+
+  it('limits summary examples', () => {
+    const previousDocs = [
+      createDoc({
+        versionName: '1.0.0',
+        unversionedId: 'guide/many',
+        sections: [
+          {
+            id: 'many',
+            title: 'Many',
+            level: 2,
+            content: ['One', 'Two', 'Three', 'Four'].join('\n'),
+            blocks: [
+              createBlock(0, 'One'),
+              createBlock(1, 'Two'),
+              createBlock(2, 'Three'),
+              createBlock(3, 'Four'),
+            ],
+          },
+        ],
+      }),
+    ];
+    const currentDocs = [
+      createDoc({
+        unversionedId: 'guide/many',
+        sections: [
+          {
+            id: 'many',
+            title: 'Many',
+            level: 2,
+            content: [
+              'One changed',
+              'Two changed',
+              'Three changed',
+              'Four changed',
+            ].join('\n'),
+            blocks: [
+              createBlock(0, 'One changed'),
+              createBlock(1, 'Two changed'),
+              createBlock(2, 'Three changed'),
+              createBlock(3, 'Four changed'),
+            ],
+          },
+        ],
+      }),
+    ];
+
+    const metadata = buildMetadata({ currentDocs, previousDocs });
+    const summary = metadata.docs['2.0.0:guide/many'].headings.many.summary;
+
+    expect(summary?.events).toHaveLength(3);
+  });
+
+  it('stores added and removed events while highlighting only current blocks', () => {
+    const previousDocs = [
+      createDoc({
+        versionName: '1.0.0',
+        unversionedId: 'guide/add-remove',
+        sections: [
+          {
+            id: 'details',
+            title: 'Details',
+            level: 2,
+            content: 'Stable text\nRemoved text',
+            blocks: [
+              createBlock(0, 'Stable text'),
+              createBlock(1, 'Removed text'),
+            ],
+          },
+          {
+            id: 'add-only',
+            title: 'Add Only',
+            level: 2,
+            content: 'Stable text',
+            blocks: [createBlock(0, 'Stable text')],
+          },
+        ],
+      }),
+    ];
+    const currentDocs = [
+      createDoc({
+        unversionedId: 'guide/add-remove',
+        sections: [
+          {
+            id: 'details',
+            title: 'Details',
+            level: 2,
+            content: 'Stable text\nAdded text',
+            blocks: [createBlock(0, 'Stable text')],
+          },
+          {
+            id: 'add-only',
+            title: 'Add Only',
+            level: 2,
+            content: 'Stable text\nAdded text',
+            blocks: [
+              createBlock(0, 'Stable text'),
+              createBlock(1, 'Added text'),
+            ],
+          },
+        ],
+      }),
+    ];
+
+    const metadata = buildMetadata({ currentDocs, previousDocs });
+    const entry = metadata.docs['2.0.0:guide/add-remove'];
+
+    expect(entry.headings.details.summary?.events).toEqual([
+      {
+        type: 'removed',
+        text: 'Removed text',
+      },
+    ]);
+    expect(entry.headings.details.highlightTargets).toEqual([]);
+    expect(entry.headings['add-only'].summary?.events).toEqual([
+      {
+        type: 'added',
+        text: 'Added text',
+      },
+    ]);
+    expect(entry.headings['add-only'].highlightTargets).toEqual([
+      expect.objectContaining({
+        blockIndex: 1,
+        normalizedText: 'Added text',
+      }),
+    ]);
+  });
+
   it('marks a page as new only when the page itself is missing previously', () => {
     const currentDocs = [
       createDoc({
@@ -151,6 +362,55 @@ describe('buildDiffMetadata', () => {
     expect(entry.pageState).toBe('new');
     expect(entry.titleState).toBe('new');
     expect(entry.headingLevels).toEqual([1, 2, 3]);
+  });
+
+  it('marks pages updated when a tracked heading was removed', () => {
+    const previousDocs = [
+      createDoc({
+        versionName: '1.0.0',
+        unversionedId: 'guide/removed-heading',
+        sections: [
+          {
+            id: 'kept',
+            title: 'Kept',
+            level: 2,
+            content: 'Stable text',
+          },
+          {
+            id: 'removed',
+            title: 'Removed',
+            level: 2,
+            content: 'Removed text',
+          },
+        ],
+      }),
+    ];
+    const currentDocs = [
+      createDoc({
+        unversionedId: 'guide/removed-heading',
+        sections: [
+          {
+            id: 'kept',
+            title: 'Kept',
+            level: 2,
+            content: 'Stable text',
+          },
+        ],
+      }),
+    ];
+
+    const metadata = buildMetadata({ currentDocs, previousDocs });
+    const entry = metadata.docs['2.0.0:guide/removed-heading'];
+
+    expect(entry.pageState).toBe('updated');
+    expect(entry.pageSummary).toMatchObject({
+      events: [
+        {
+          type: 'headingRemoved',
+          title: 'Removed',
+        },
+      ],
+    });
   });
 
   it('uses title content for pages without an h1 and ignores whitespace-only changes by default', () => {

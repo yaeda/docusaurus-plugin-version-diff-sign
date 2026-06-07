@@ -92,6 +92,20 @@ Current behavior:
 
 Tracked headings are controlled by `headingLevels`. You can override that per page with `versionDiff.headingLevels`.
 
+## Popover and Highlight Rules
+
+The built-in renderer shows a popover when a heading sign is hovered or focused. Popovers are enabled by default and can be disabled with `popover.enabled: false`.
+
+- `new` heading signs show the localized `newItem` message.
+- `updated` heading signs show localized fixed-wording summaries for added, removed, and changed blocks.
+- Long summaries are capped to a small number of examples without showing aggregate counts.
+
+Heading signs also highlight added and changed blocks in the current document while hovered or focused. Highlighting is controlled independently from popovers.
+
+- Highlighting is block-level, not inline text-level.
+- Removed content is reported in the popover but is not highlighted because it has no current DOM node.
+- Sidebar and TOC signs do not show popovers.
+
 ## Section Comparison Rules
 
 The plugin uses the following comparison rules.
@@ -213,6 +227,18 @@ The current v1 plugin options are:
   };
   headingLevels?: number[];
   ignoreWhitespace?: boolean;
+  highlight?: {
+    enabled?: boolean;
+  };
+  popover?: {
+    enabled?: boolean;
+  };
+  i18n?: {
+    defaultLocale?: string;
+    messages?: {
+      [locale: string]: Partial<VersionDiffMessages>;
+    };
+  };
   sign?: {
     heading?: {
       type?: 'dot' | 'pill';
@@ -244,6 +270,9 @@ The current v1 plugin options are:
 - `targets.headings`: `true`
 - `headingLevels`: `[1, 2, 3]`
 - `ignoreWhitespace`: `true`
+- `highlight.enabled`: `true`
+- `popover.enabled`: `true`
+- `i18n.defaultLocale`: `'en'`
 - `sign.heading.type`: `'pill'`
 - `sign.sidebar.type`: `'dot'`
 - `sign.toc.type`: `'dot'`
@@ -329,12 +358,29 @@ Expected behavior:
 - page aggregate state becomes `none`
 - heading `a-1` is forced to `updated`
 
+### i18n messages
+
+Built-in popover messages are provided for English and Japanese. English is used by default. Sites may override individual message templates per locale:
+
+```ts
+i18n: {
+  defaultLocale: 'ja',
+  messages: {
+    ja: {
+      added: '追加: {text}',
+    },
+    en: {
+      newItem: 'This item is new.',
+    },
+  },
+}
+```
+
 ## Non-goals
 
 The following are explicitly out of scope for the current implementation:
 
 - comparing arbitrary version pairs
 - inline text diff visualization
-- hover-based change localization
 - diffing sidebar structure itself as a first-class feature
 - exposing internal metadata files as a guaranteed public import contract

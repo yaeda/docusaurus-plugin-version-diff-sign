@@ -59,6 +59,7 @@ A snapshot contains normalized information used later for diffing, such as:
 - page-level comparable content
 - title-level comparable content
 - section records for headings
+- block records for section content and title-leading content
 
 Section extraction is intentionally local:
 
@@ -99,6 +100,7 @@ It computes:
 - `titleState`
 - per-heading `heading state`
 - permalink lookup indexes
+- structured diff summaries and highlight targets
 
 The diff logic applies:
 
@@ -107,7 +109,7 @@ The diff logic applies:
 - optional whitespace-insensitive comparison
 - frontmatter override application
 
-The output is persisted as a generated metadata file and also passed into Docusaurus global data.
+The output is persisted as a generated metadata file and also passed into Docusaurus global data. Summary metadata stores event types and short text fragments rather than localized sentences so runtime code can resolve the active locale.
 
 ### Runtime data access
 
@@ -132,6 +134,7 @@ Current rendering responsibilities:
 - sidebar doc link decoration
 - TOC item decoration
 - default renderer output for pills and dots
+- heading popover rendering and heading block highlighting
 
 The renderer is intentionally thin:
 
@@ -161,6 +164,9 @@ Conceptually it contains:
   - heading title
   - heading level
   - comparable section content
+  - direct content blocks with normalized text and source position
+
+Title-leading content for pages without a rendered H1 is stored with the same block structure.
 
 The `snapshot` is an internal structure optimized for comparison and cache reuse.
 
@@ -185,6 +191,7 @@ Each doc entry contains:
 - `titleState`
 - title
 - heading map with per-heading `heading state`
+- structured summary events and highlight targets for visible signs
 
 ### Snapshot vs metadata
 
@@ -213,7 +220,9 @@ The plugin should keep these concerns separate so parser changes and renderer ch
 2. Resolve the current doc entry from the current permalink.
 3. Resolve sidebar items from their href values when needed.
 4. Read `pageState`, `titleState`, or per-heading `heading state`.
-5. Render pills or dots with target- and state-specific class names.
+5. Resolve active-locale popover messages for heading signs when popovers are enabled in public options.
+6. Render pills or dots with target- and state-specific class names.
+7. For heading signs, temporarily highlight matching current-page content blocks on hover or focus.
 
 ### Theme responsibilities
 
@@ -222,6 +231,8 @@ Theme components should:
 - ask for metadata
 - decide whether a sign is visible for the target
 - render the appropriate visual marker
+- keep popovers and highlighting scoped to current-page heading signs
+- honor independent `popover.enabled` and `highlight.enabled` runtime options
 
 Theme components should not:
 
@@ -289,7 +300,7 @@ The current design deliberately stops short of several more complex features.
 
 - It compares only the current version to the immediately previous version.
 - It aggregates page state from visible title and heading states rather than from every raw content difference.
-- It does not localize exact changed spans for hover highlighting or inline diff visualization.
+- It highlights changed locations at block granularity, not exact inline spans.
 - It treats generated metadata as an internal runtime contract, not as a stable deep-import API.
 
 These boundaries keep the implementation compact, predictable, and maintainable for a v1 package extraction.
